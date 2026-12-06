@@ -33,6 +33,13 @@ if ($hassiteconfig) {
     $settings = new admin_settingpage('local_videocompress', get_string('pluginname', 'local_videocompress'));
     $ADMIN->add('localplugins', $settings);
 
+    // LMS Labs licence: say so on this plugin's own settings page while it is locked.
+    if ($ADMIN->fulltree && optional_param('section', '', PARAM_ALPHANUMEXT) === 'local_videocompress') {
+        if (!\local_videocompress\unlock_verifier::is_unlocked(true)) {
+            \local_videocompress\unlock_verifier::show_unlock_notice();
+        }
+    }
+
     // Add external page for compression logs/dashboard.
     $ADMIN->add('localplugins', new admin_externalpage(
         'local_videocompress_logs',
@@ -41,30 +48,31 @@ if ($hassiteconfig) {
         'moodle/site:config'
     ));
 
-    // Check if Central Config plugin is installed (provides site-wide credentials)
+    // Check if Central Config plugin is installed (provides site-wide credentials).
     $centralconfiginstalled = file_exists($CFG->dirroot . '/local/aiconfig/version.php');
-    
-    // API Credentials heading
+    $fallback = $centralconfiginstalled ? ' ' . get_string('centralconfig_fallback', 'local_videocompress') : '';
+
+    // API Credentials heading.
     $settings->add(new admin_setting_heading(
         'local_videocompress/apicredentials',
         get_string('apicredentials', 'local_videocompress'),
         get_string('apicredentials_desc', 'local_videocompress')
     ));
-    
-    // Site ID (fallback if Central Config not installed)
+
+    // Site ID (fallback if Central Config not installed).
     $settings->add(new admin_setting_configtext(
         'local_videocompress/siteid',
         get_string('siteid', 'local_videocompress'),
-        get_string('siteid_desc', 'local_videocompress') . ($centralconfiginstalled ? ' ' . get_string('centralconfig_fallback', 'local_videocompress') : ''),
+        get_string('siteid_desc', 'local_videocompress') . $fallback,
         '',
         PARAM_TEXT
     ));
-    
-    // API Key (fallback if Central Config not installed)
+
+    // API Key (fallback if Central Config not installed).
     $settings->add(new admin_setting_configpasswordunmask(
         'local_videocompress/apikey',
         get_string('apikey', 'local_videocompress'),
-        get_string('apikey_desc', 'local_videocompress') . ($centralconfiginstalled ? ' ' . get_string('centralconfig_fallback', 'local_videocompress') : ''),
+        get_string('apikey_desc', 'local_videocompress') . $fallback,
         ''
     ));
 

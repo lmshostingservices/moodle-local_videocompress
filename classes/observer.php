@@ -97,7 +97,7 @@ class observer {
             }
 
             // Use parameterised query with get_in_or_equal to prevent SQL injection.
-            list($insql, $inparams) = $DB->get_in_or_equal($components, SQL_PARAMS_NAMED, 'comp');
+            [$insql, $inparams] = $DB->get_in_or_equal($components, SQL_PARAMS_NAMED, 'comp');
 
             $sql = "SELECT f.*
                       FROM {files} f

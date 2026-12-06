@@ -36,6 +36,11 @@ $PAGE->set_pagelayout('admin');
 
 echo $OUTPUT->header();
 
+// LMS Labs licence: say why nothing is being compressed while the plugin is locked.
+if (!\local_videocompress\unlock_verifier::is_unlocked(true)) {
+    echo $OUTPUT->notification(\local_videocompress\unlock_verifier::locked_message(), 'warning');
+}
+
 // Diagnostics section.
 echo $OUTPUT->heading('System Diagnostics', 3);
 
@@ -59,19 +64,19 @@ $diagnostics[] = [
 
 // Check cron.
 $lastcron = $DB->get_field_sql("SELECT MAX(lastruntime) FROM {task_scheduled} WHERE component = 'local_videocompress'");
-$cronStatus = $lastcron ? userdate($lastcron) : 'Never run';
-$cronOk = $lastcron && (time() - $lastcron) < 600; // Within 10 minutes.
+$cronstatus = $lastcron ? userdate($lastcron) : 'Never run';
+$cronok = $lastcron && (time() - $lastcron) < 600; // Within 10 minutes.
 $diagnostics[] = [
     'check' => 'Cron Last Run',
-    'status' => $cronStatus . ($cronOk ? '' : ' - Cron may not be running. Ad-hoc tasks require cron.'),
-    'ok' => $cronOk,
+    'status' => $cronstatus . ($cronok ? '' : ' - Cron may not be running. Ad-hoc tasks require cron.'),
+    'ok' => $cronok,
 ];
 
 // Check ad-hoc tasks pending.
-$pendingTasks = $DB->count_records('task_adhoc', ['component' => 'local_videocompress']);
+$pendingtasks = $DB->count_records('task_adhoc', ['component' => 'local_videocompress']);
 $diagnostics[] = [
     'check' => 'Pending Ad-hoc Tasks',
-    'status' => $pendingTasks . ' task(s) waiting to be processed',
+    'status' => $pendingtasks . ' task(s) waiting to be processed',
     'ok' => true,
 ];
 
@@ -137,30 +142,34 @@ if (empty($recent)) {
     $table = new html_table();
     $table->head = ['Filename', 'Original Size', 'Status', 'Compressed Size', 'Ratio', 'Time'];
     $table->attributes['class'] = 'generaltable';
-    
+
     foreach ($recent as $item) {
-        $statusClass = '';
+        $statusclass = '';
         if ($item->status === 'completed') {
-            $statusClass = 'style="color: green;"';
-        } elseif ($item->status === 'failed') {
-            $statusClass = 'style="color: red;"';
-        } elseif ($item->status === 'processing') {
-            $statusClass = 'style="color: orange;"';
+            $statusclass = 'style="color: green;"';
+        } else if ($item->status === 'failed') {
+            $statusclass = 'style="color: red;"';
+        } else if ($item->status === 'processing') {
+            $statusclass = 'style="color: orange;"';
         }
-        
-        $compressedSize = $item->compressed_size ? local_videocompress_format_bytes($item->compressed_size) : '-';
+
+        $compressedsize = $item->compressed_size ? local_videocompress_format_bytes($item->compressed_size) : '-';
         $ratio = $item->compression_ratio ? $item->compression_ratio . 'x' : '-';
-        
-        $statusText = ucfirst($item->status);
+
+        $statustext = ucfirst($item->status);
         if ($item->status === 'failed' && !empty($item->error_message)) {
-            $statusText .= ': ' . s(substr($item->error_message, 0, 50));
+            $statustext .= ': ' . s(substr($item->error_message, 0, 50));
         }
-        
+
         $table->data[] = [
             s($item->filename),
             local_videocompress_format_bytes($item->filesize),
-            html_writer::tag('span', $statusText, ['style' => $statusClass ? trim(str_replace(['style="', '"'], '', $statusClass)) : '']),
-            $compressedSize,
+            html_writer::tag(
+                'span',
+                $statustext,
+                ['style' => $statusclass ? trim(str_replace(['style="', '"'], '', $statusclass)) : '']
+            ),
+            $compressedsize,
             $ratio,
             userdate($item->timemodified, '%Y-%m-%d %H:%M'),
         ];
@@ -172,15 +181,20 @@ if (empty($recent)) {
 echo $OUTPUT->heading('Total Space Saved', 3);
 
 $totals = $DB->get_record_sql(
-    "SELECT COUNT(*) as count, SUM(space_saved) as total_saved, SUM(original_size) as total_original 
+    "SELECT COUNT(*) as count, SUM(space_saved) as total_saved, SUM(original_size) as total_original
      FROM {local_videocompress_log}"
 );
 
 if ($totals && $totals->count > 0) {
-    $percentage = $totals->total_original > 0 ? round((1 - ($totals->total_original - $totals->total_saved) / $totals->total_original) * 100, 1) : 0;
-    echo html_writer::tag('p', 
+    $percentage = 0;
+    if ($totals->total_original > 0) {
+        $remaining = $totals->total_original - $totals->total_saved;
+        $percentage = round((1 - $remaining / $totals->total_original) * 100, 1);
+    }
+    echo html_writer::tag(
+        'p',
         html_writer::tag('strong', $totals->count) . ' videos compressed, saving ' .
-        html_writer::tag('strong', local_videocompress_format_bytes($totals->total_saved)) . 
+        html_writer::tag('strong', local_videocompress_format_bytes($totals->total_saved)) .
         ' (' . $percentage . '% reduction)'
     );
 } else {
@@ -192,13 +206,18 @@ echo $OUTPUT->heading('Troubleshooting', 3);
 
 $help = [];
 if (!$ffmpeg) {
-    $help[] = html_writer::tag('strong', 'FFmpeg Not Found:') . ' Video compression requires FFmpeg to be installed on your server. Contact your server administrator to install FFmpeg. On Ubuntu/Debian: <code>sudo apt install ffmpeg</code>';
+    $help[] = html_writer::tag('strong', 'FFmpeg Not Found:') .
+        ' Video compression requires FFmpeg to be installed on your server. ' .
+        'Contact your server administrator to install FFmpeg. On Ubuntu/Debian: <code>sudo apt install ffmpeg</code>';
 }
-if (!$cronOk) {
-    $help[] = html_writer::tag('strong', 'Cron Not Running:') . ' Video Compress uses Moodle\'s task system which requires cron. Make sure cron is configured and running. See <a href="https://docs.moodle.org/en/Cron" target="_blank">Moodle Cron Documentation</a>';
+if (!$cronok) {
+    $help[] = html_writer::tag('strong', 'Cron Not Running:') .
+        ' Video Compress uses Moodle\'s task system which requires cron. Make sure cron is configured and running. ' .
+        'See <a href="https://docs.moodle.org/en/Cron" target="_blank">Moodle Cron Documentation</a>';
 }
-if ($stats['pending'] > 0 && !$cronOk) {
-    $help[] = html_writer::tag('strong', 'Videos Waiting:') . ' There are ' . $stats['pending'] . ' videos waiting to be compressed. They will be processed when cron runs.';
+if ($stats['pending'] > 0 && !$cronok) {
+    $help[] = html_writer::tag('strong', 'Videos Waiting:') . ' There are ' . $stats['pending'] .
+        ' videos waiting to be compressed. They will be processed when cron runs.';
 }
 
 if (!empty($help)) {

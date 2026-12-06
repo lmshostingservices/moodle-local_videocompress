@@ -27,8 +27,6 @@
 
 namespace local_videocompress\task;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Scheduled task for cleaning up old compression queue entries.
  */
@@ -56,7 +54,7 @@ class cleanup_old_entries extends \core\task\scheduled_task {
         $thirtydays = time() - (30 * 24 * 60 * 60);
 
         // Use parameterised query for status values.
-        list($insql, $inparams) = $DB->get_in_or_equal(['completed', 'failed'], SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal(['completed', 'failed'], SQL_PARAMS_NAMED);
         $params = array_merge($inparams, ['cutoff' => $thirtydays]);
 
         $deleted = $DB->delete_records_select(

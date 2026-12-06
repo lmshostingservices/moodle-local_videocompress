@@ -25,18 +25,16 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Check if the plugin is enabled.
  *
- * Always returns true - plugin is always enabled when installed.
- * To disable, uninstall the plugin.
+ * The plugin compresses videos once it is unlocked for this site (LMS Labs licence).
+ * To disable it, uninstall the plugin.
  *
  * @return bool True if enabled.
  */
 function local_videocompress_is_enabled(): bool {
-    return true;
+    return \local_videocompress\unlock_verifier::is_unlocked();
 }
 
 /**
