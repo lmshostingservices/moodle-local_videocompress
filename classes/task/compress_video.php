@@ -20,7 +20,7 @@
  * This task is queued when a video is uploaded and processed on the next cron run.
  *
  * @package    local_videocompress
- * @copyright  2025 Essay Grader AI
+ * @copyright  2025 LMS Labs
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

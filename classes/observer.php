@@ -20,7 +20,7 @@
  * Listens for file upload events and queues videos for compression.
  *
  * @package    local_videocompress
- * @copyright  2025 Essay Grader AI
+ * @copyright  2025 LMS Labs
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
