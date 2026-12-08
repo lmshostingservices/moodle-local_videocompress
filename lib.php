@@ -181,6 +181,49 @@ function local_videocompress_compress_video(string $inputpath, string $outputpat
 }
 
 /**
+ * Replace a stored video with its compressed copy without ever losing the original.
+ *
+ * The compressed copy is stored under a temporary name first. Only once it is
+ * safely in the file store is the original removed and the copy given its final
+ * name (the original name with an .mp4 extension). If another file already has
+ * that name, the copy is named "<name>-compressed.mp4" instead of overwriting it.
+ *
+ * @param \stored_file $file The original video.
+ * @param string $outputpath Path to the compressed MP4 on disk.
+ * @return \stored_file The compressed file now stored in place of the original.
+ */
+function local_videocompress_replace_file(\stored_file $file, string $outputpath): \stored_file {
+    $fs = get_file_storage();
+    $fileinfo = [
+        'contextid' => $file->get_contextid(),
+        'component' => $file->get_component(),
+        'filearea' => $file->get_filearea(),
+        'itemid' => $file->get_itemid(),
+        'filepath' => $file->get_filepath(),
+        'filename' => 'videocompress_' . $file->get_id() . '.tmp.mp4',
+        'userid' => $file->get_userid(),
+        'author' => $file->get_author(),
+        'license' => $file->get_license(),
+    ];
+    $args = [$fileinfo['contextid'], $fileinfo['component'], $fileinfo['filearea'], $fileinfo['itemid'], $fileinfo['filepath']];
+
+    $leftover = $fs->get_file(...array_merge($args, [$fileinfo['filename']]));
+    if ($leftover) {
+        $leftover->delete();
+    }
+    // Throws if it cannot be stored, in which case the original is untouched.
+    $newfile = $fs->create_file_from_pathname($fileinfo, $outputpath);
+
+    $targetname = pathinfo($file->get_filename(), PATHINFO_FILENAME) . '.mp4';
+    $file->delete();
+    if ($fs->get_file(...array_merge($args, [$targetname]))) {
+        $targetname = pathinfo($targetname, PATHINFO_FILENAME) . '-compressed.mp4';
+    }
+    $newfile->rename($fileinfo['filepath'], $targetname);
+    return $newfile;
+}
+
+/**
  * Queue a file for compression.
  *
  * @param \stored_file $file The file to compress.
@@ -199,7 +242,9 @@ function local_videocompress_queue_file(\stored_file $file, int $contextid) {
         return false;
     }
 
-    if ($DB->record_exists('local_videocompress_queue', ['contenthash' => $file->get_contenthash()])) {
+    // One queue entry per stored file. Two learners can upload the same video
+    // (same content hash) and each copy must still be compressed.
+    if ($DB->record_exists('local_videocompress_queue', ['fileid' => $file->get_id()])) {
         return true;
     }
 

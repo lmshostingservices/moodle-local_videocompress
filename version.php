@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_videocompress';
-$plugin->version   = 2026120600;
+$plugin->version   = 2026120800;
 $plugin->requires = 2022112800;
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release   = '1.2.7';
+$plugin->release   = '1.2.8';
 $plugin->supported = [401, 503];

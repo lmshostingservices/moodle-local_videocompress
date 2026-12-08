@@ -120,41 +120,17 @@ class compress_video extends \core\task\adhoc_task {
 
         try {
             $originaluserid = $file->get_userid();
-            $originalfilename = $file->get_filename();
-
-            $fileinfo = [
-                'contextid' => $file->get_contextid(),
-                'component' => $file->get_component(),
-                'filearea' => $file->get_filearea(),
-                'itemid' => $file->get_itemid(),
-                'filepath' => $file->get_filepath(),
-                'filename' => pathinfo($originalfilename, PATHINFO_FILENAME) . '.mp4',
-                'userid' => $originaluserid,
-                'author' => $file->get_author(),
-                'license' => $file->get_license(),
-            ];
-
-            // Always delete original to save space.
-            $file->delete();
+            local_videocompress_replace_file($file, $outputpath);
             $file = null;
-
-            $newfile = $fs->create_file_from_pathname($fileinfo, $outputpath);
-
-            if ($newfile) {
-                $this->log_compression(
-                    $originaluserid,
-                    $item->filename,
-                    $result['input_size'],
-                    $result['output_size'],
-                    $result['compression_ratio']
-                );
-
-                $this->mark_completed($queueid, $result['output_size'], $result['compression_ratio']);
-
-                mtrace("  Success: Video replaced with compressed version.");
-            } else {
-                $this->mark_failed($queueid, 'Failed to create new file in Moodle');
-            }
+            $this->log_compression(
+                $originaluserid,
+                $item->filename,
+                $result['input_size'],
+                $result['output_size'],
+                $result['compression_ratio']
+            );
+            $this->mark_completed($queueid, $result['output_size'], $result['compression_ratio']);
+            mtrace("  Success: Video replaced with compressed version.");
         } catch (\Exception $e) {
             $this->mark_failed($queueid, $e->getMessage());
         }
